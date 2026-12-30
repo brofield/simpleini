@@ -2034,8 +2034,12 @@ bool CSimpleIniTempl<SI_CHAR, SI_STRLESS, SI_CONVERTER>::LoadMultiLineText(
   // the data (which ends at the end of the last line) needs to be
   // null-terminated BEFORE before the newline character(s). If the
   // user wants a new line in the multi-line data then they need to
-  // add an empty line before the tag.
-  *--pDataLine = '\0';
+  // add an empty line before the tag. If the end tag was the very first line
+  // then there is no newline to remove and the value is empty.
+  if (pDataLine > a_pVal) {
+    --pDataLine;
+  }
+  *pDataLine = '\0';
 
   // if looking for a tag and if we aren't at the end of the data,
   // then move a_pData to the start of the next line.
