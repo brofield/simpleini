@@ -71,6 +71,22 @@ TEST_F(TestMultiline, TestMultilineEmpty) {
   ASSERT_STREQ(value, "");
 }
 
+// Test multiline where the end tag immediately follows the start tag. The value
+// must be empty, and not contain the end tag or any of the following entries.
+TEST_F(TestMultiline, TestMultilineNoContent) {
+  std::string inputs[] = {
+      "[section]\nkey1 = <<<END\nEND\nkey2 = value2\n",
+      "[section]\r\nkey1 = <<<END\r\nEND\r\nkey2 = value2\r\n",
+      "[section]\nkey2 = value2\nkey1 = <<<END\nEND"};
+  for (const std::string &input : inputs) {
+    SCOPED_TRACE(input);
+    ini.Reset();
+    ASSERT_EQ(ini.LoadData(input), SI_OK);
+    EXPECT_STREQ(ini.GetValue("section", "key1"), "");
+    EXPECT_STREQ(ini.GetValue("section", "key2"), "value2");
+  }
+}
+
 // Test multiline with leading/trailing empty lines
 TEST_F(TestMultiline, TestMultilineEmptyLines) {
   std::string input = "[section]\n"
