@@ -2286,14 +2286,19 @@ long CSimpleIniTempl<SI_CHAR, SI_STRLESS, SI_CONVERTER>::GetLongValue(
     return a_nDefault;
   }
 
-  // handle the value as hex if prefaced with "0x"
+  // handle the value as hex if prefaced with "0x" (optionally signed, as
+  // written by SetLongValue for negative values)
   long nValue = a_nDefault;
   char *pszSuffix = szValue;
   errno = 0;
-  if (szValue[0] == '0' && (szValue[1] == 'x' || szValue[1] == 'X')) {
-    if (!szValue[2])
+  const char *pszHex = szValue;
+  if (*pszHex == '+' || *pszHex == '-') {
+    ++pszHex;
+  }
+  if (pszHex[0] == '0' && (pszHex[1] == 'x' || pszHex[1] == 'X')) {
+    if (!pszHex[2])
       return a_nDefault;
-    nValue = strtol(&szValue[2], &pszSuffix, 16);
+    nValue = strtol(szValue, &pszSuffix, 16);
   } else {
     nValue = strtol(szValue, &pszSuffix, 10);
   }
@@ -2314,12 +2319,24 @@ SI_Error CSimpleIniTempl<SI_CHAR, SI_STRLESS, SI_CONVERTER>::SetLongValue(
   if (!a_pSection || !a_pKey)
     return SI_FAIL;
 
-  // convert to an ASCII string
+  // convert to an ASCII string; a negative hex value is written with a
+  // sign and magnitude so that GetLongValue can read it back
   char szInput[64];
+  const bool bNegativeHex = a_bUseHex && a_nValue < 0;
+  const unsigned long nMagnitude =
+      bNegativeHex ? 0UL - static_cast<unsigned long>(a_nValue) : 0UL;
 #if __STDC_WANT_SECURE_LIB__ && !_WIN32_WCE
-  sprintf_s(szInput, a_bUseHex ? "0x%lx" : "%ld", a_nValue);
+  if (bNegativeHex) {
+    sprintf_s(szInput, "-0x%lx", nMagnitude);
+  } else {
+    sprintf_s(szInput, a_bUseHex ? "0x%lx" : "%ld", a_nValue);
+  }
 #else  // !__STDC_WANT_SECURE_LIB__
-  snprintf(szInput, sizeof(szInput), a_bUseHex ? "0x%lx" : "%ld", a_nValue);
+  if (bNegativeHex) {
+    snprintf(szInput, sizeof(szInput), "-0x%lx", nMagnitude);
+  } else {
+    snprintf(szInput, sizeof(szInput), a_bUseHex ? "0x%lx" : "%ld", a_nValue);
+  }
 #endif // __STDC_WANT_SECURE_LIB__
 
   // convert to output text

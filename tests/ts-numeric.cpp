@@ -148,6 +148,39 @@ TEST_F(TestNumeric, TestSetLongValueNegative) {
   ASSERT_EQ(result, -9999);
 }
 
+// Signed hex values must parse, including the form SetLongValue writes.
+TEST_F(TestNumeric, TestGetLongValueSignedHex) {
+  std::string input = "[numbers]\n"
+                      "neghex = -0x10\n"
+                      "poshex = +0x10\n"
+                      "bare = -0x\n";
+
+  SI_Error rc = ini.LoadData(input);
+  ASSERT_EQ(rc, SI_OK);
+
+  ASSERT_EQ(ini.GetLongValue("numbers", "neghex", 999), -16);
+  ASSERT_EQ(ini.GetLongValue("numbers", "poshex", 999), 16);
+  ASSERT_EQ(ini.GetLongValue("numbers", "bare", 999), 999);
+}
+
+// A negative value written as hex must read back as the same value, not as
+// the two's-complement bit pattern (which overflows a signed long).
+TEST_F(TestNumeric, TestSetLongValueNegativeHexRoundtrip) {
+  SI_Error rc = ini.SetLongValue("numbers", "neghex", -16, nullptr, true);
+  ASSERT_EQ(rc, SI_INSERTED);
+
+  std::string output;
+  rc = ini.Save(output);
+  ASSERT_EQ(rc, SI_OK);
+  EXPECT_NE(output.find("-0x10"), std::string::npos);
+
+  CSimpleIniA ini2;
+  ini2.SetUnicode();
+  rc = ini2.LoadData(output);
+  ASSERT_EQ(rc, SI_OK);
+  ASSERT_EQ(ini2.GetLongValue("numbers", "neghex", 999), -16);
+}
+
 // Test GetDoubleValue with valid doubles
 TEST_F(TestNumeric, TestGetDoubleValue) {
   std::string input = "[floats]\n"
